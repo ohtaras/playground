@@ -1,7 +1,7 @@
 {
  "fixed": 0,
  "unit": "kWh",
- "basis": "prev",
+ "basis": "base",
  "aps": [
   {
    "n": "Φώτης"
