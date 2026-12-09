@@ -46,9 +46,11 @@ h1{font-size:clamp(30px,5vw,46px);font-weight:800}
 .meta{font-size:14px;color:var(--mut);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .tot{border-top:2px solid var(--ink);margin-top:18px;padding-top:12px;display:flex;justify-content:space-between;font-weight:800;font-size:18px}
 .warn{color:var(--warn);font-weight:600;font-size:14px}
+.syncbar{font-size:14px;font-weight:600;margin-bottom:20px;color:var(--mut)}.syncbar.ok{color:light-dark(#1b7a3a,#5fd38a)}.syncbar.err{color:var(--warn)}
 </style>
 <h1>Μοιρασιά θέρμανσης</h1>
-<p class="sub">Ένας καυστήρας, ένα βυτίο, ο καθένας πληρώνει ό,τι έκαψε από τις αρχικές ενδείξεις μέχρι σήμερα.</p>
+<p class="sub" style="margin-bottom:8px">Ένας καυστήρας, ένα βυτίο, ο καθένας πληρώνει ό,τι έκαψε.</p>
+<div id="sync" class="syncbar" role="status"></div>
 <div class="grid">
 <section class="bill" aria-live="polite">
   <style>
@@ -110,6 +112,14 @@ summary{cursor:pointer;font-weight:800;font-size:18px;min-height:36px}
 
 <details>
   <summary>Διαμερίσματα & ρυθμίσεις</summary>
+  <div style="border:1.5px solid var(--line);border-radius:12px;padding:12px;margin:10px 0 16px">
+    <div style="font-weight:800">Συγχρονισμός σε όλες τις συσκευές</div>
+    <p class="note" style="margin:4px 0 8px">Τα στοιχεία αποθηκεύονται στο GitHub (ohtaras/playground). Βάλε το κλειδί (token) μία φορά σε κάθε συσκευή.</p>
+    <label for="tok">Κλειδί GitHub (token)</label>
+    <input id="tok" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="pri" id="tokSave">Σύνδεση</button><button id="tokDel">Αποσύνδεση συσκευής</button></div>
+    <div id="sync2" class="note" style="margin-top:6px"></div>
+  </div>
   <div id="aps" style="margin-top:10px"></div>
   <button id="addAp">+ Διαμέρισμα</button>
   <div class="two" style="margin-top:14px">
@@ -133,7 +143,35 @@ const def={fixed:0,unit:'kWh',basis:'prev',
   {d:'',a:'1390',r:['2321,9','2337,4','854,1','2203','3591,2']},
   {d:'2026-12-09',a:'1390',r:['2380,7','2437,7','931,7','2238,7','3591,9']}]};
 let S;try{S=Object.assign({},def,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){S=JSON.parse(JSON.stringify(def))}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const GH='https://api.github.com/repos/ohtaras/playground/contents/thermansi.json',BR='thermansi-data';
+let tok='';try{tok=localStorage.getItem('thermansi-token')||''}catch(e){}
+let sha=null,timer=null,ready=false,busy=false,again=false;
+const hhmm=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return p(d.getHours())+':'+p(d.getMinutes())};
+const hdr=()=>{const h={Accept:'application/vnd.github+json'};if(tok)h.Authorization='Bearer '+tok;return h};
+const b64e=str=>{const b=new TextEncoder().encode(str);let o='';for(let i=0;i<b.length;i+=8192)o+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(o)};
+const b64d=x=>new TextDecoder().decode(Uint8Array.from(atob(x.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+function status(t,k){for(const id of ['sync','sync2']){const e=document.getElementById(id);if(e){e.textContent=t;e.className=(id==='sync'?'syncbar ':'note ')+(k||'')}}}
+async function getRemote(){const r=await fetch(GH+'?ref='+BR+'&_='+Date.now(),{headers:hdr(),cache:'no-store'});
+  if(r.status===404)return null;if(!r.ok)throw new Error(r.status);const j=await r.json();sha=j.sha;return JSON.parse(b64d(j.content))}
+async function push(){if(!tok)return;if(busy){again=true;return}busy=true;status('Αποθήκευση στο GitHub…');
+  try{const body={message:'Ενημέρωση θέρμανσης '+hhmm(),content:b64e(JSON.stringify(S,null,1)),branch:BR};
+    const put=()=>fetch(GH,{method:'PUT',headers:Object.assign(hdr(),{'Content-Type':'application/json'}),body:JSON.stringify(Object.assign(body,sha?{sha}:{}))});
+    let r=await put();if(r.status===409||r.status===422){await getRemote().catch(()=>{});r=await put()}
+    if(r.status===401||r.status===403){status('Το κλειδί δεν δουλεύει ή δεν έχει δικαίωμα εγγραφής. Έλεγξε το token.','err')}
+    else if(!r.ok)throw new Error(r.status);else{sha=(await r.json()).content.sha;status('Αποθηκεύτηκε σε όλες τις συσκευές · '+hhmm(),'ok')}}
+  catch(e){status('Δεν αποθηκεύτηκε στο GitHub (χωρίς ίντερνετ;). Θα ξαναδοκιμάσει στην επόμενη αλλαγή.','err')}
+  busy=false;if(again){again=false;push()}}
+const save=()=>{saveLocal();if(!tok){status('Χωρίς συγχρονισμό: τα στοιχεία μένουν μόνο σε αυτή τη συσκευή. Ρύθμιση στο «Διαμερίσματα & ρυθμίσεις».','err');return}
+  if(!ready)return;status('Αλλαγές…');clearTimeout(timer);timer=setTimeout(push,1200)};
+async function syncStart(){
+  if(!tok)status('Φόρτωση από το GitHub…');else status('Σύνδεση με GitHub…');
+  try{const d=await getRemote();
+    if(d){S=Object.assign({},def,d);saveLocal();all();status(tok?'Συγχρονισμένο με όλες τις συσκευές · '+hhmm():'Μόνο προβολή: φορτώθηκαν τα στοιχεία από το GitHub. Για αλλαγές βάλε κλειδί στο «Διαμερίσματα & ρυθμίσεις».',tok?'ok':'')}
+    else if(tok){ready=true;await push()}
+    else status('Χωρίς συγχρονισμό: τα στοιχεία μένουν μόνο σε αυτή τη συσκευή. Ρύθμιση στο «Διαμερίσματα & ρυθμίσεις».','err')}
+  catch(e){status(String(e.message)==='401'?'Το κλειδί δεν είναι σωστό. Έλεγξε το token.':'Δεν φορτώθηκε από το GitHub (χωρίς ίντερνετ;). Δείχνω τα στοιχεία αυτής της συσκευής.','err')}
+  ready=true}
 const has=v=>v!=null&&String(v).trim()!=='';
 const num=v=>{const x=parseFloat(String(v??'').replace(/\s/g,'').replace(/\.(?=.*[.,])/g,'').replace(',','.'));return isNaN(x)?0:x};
 const f=(v,d=2)=>v.toLocaleString('el-GR',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -262,7 +300,10 @@ $('copy').onclick=async()=>{const R=calc();
   const t=`Θέρμανση · ${$('period').textContent}\nΣύνολο: ${f(R.T)} € · ${f(R.U,1)} ${S.unit} · ${f(R.rate,3)} €/${S.unit}\n`+
    R.rows.filter(r=>!r.x).map(r=>`${r.n}: ${f(r.u,1)} ${S.unit} → ${f(r.eur)} €`).join('\n');
   try{await navigator.clipboard.writeText(t);$('copied').textContent='Αντιγράφηκε.'}catch(e){$('copied').textContent='Δεν επιτράπηκε η αντιγραφή σε αυτή την προβολή.'}};
-all();
+$('tok').value=tok?'••••••••':'';
+$('tokSave').onclick=()=>{const v=$('tok').value.trim();if(!v||v.startsWith('•'))return;tok=v;try{localStorage.setItem('thermansi-token',tok)}catch(e){}$('tok').value='••••••••';ready=false;syncStart()};
+$('tokDel').onclick=()=>{tok='';try{localStorage.removeItem('thermansi-token')}catch(e){}$('tok').value='';sha=null;status('Η συσκευή αποσυνδέθηκε. Τα στοιχεία μένουν μόνο εδώ.','err')};
+all();syncStart();
 }
 </script>
 </body>
