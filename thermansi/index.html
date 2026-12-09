@@ -165,7 +165,7 @@ function fillTable(i){
    S.aps.map((a,j)=>`<tr><td>${esc(a.n)}</td><td class="num" id="k${i}_${j}"></td><td class="num" id="e${i}_${j}"></td>
    <td><input class="pin num" inputmode="decimal" data-pf="${i}" data-pj="${j}" id="p${i}_${j}" aria-label="Έδωσε ${esc(a.n)}" value="${esc((S.fills[i].pay||[])[j])}"></td></tr>`).join('')}</tbody>
    <tfoot><tr><td>Σύνολο</td><td class="num" id="kT${i}"></td><td class="num" id="eT${i}"></td><td class="num" id="pT${i}"></td></tr></tfoot></table>
-   <div class="note">Άφησε το «Έδωσε» κενό αν έδωσε ακριβώς όσο του αναλογεί.</div>`;
+   <div class="note">Άφησε το «Έδωσε» κενό αν έδωσε ακριβώς όσο του αναλογεί. Η διαφορά συμψηφίζεται στο επόμενο γέμισμα.</div>`;
 }
 function renderSplits(){
   const b0=$('b0');if(b0){const n=S.aps.filter(a=>!a.x).length||1;b0.innerHTML=`Πληρώθηκε <b>ισόποσα</b> από ${n} οικογένειες: <b class="num">${f(num(S.fills[0].a)/n)} €</b> ο καθένας. Μετράει σαν προκαταβολή για το πετρέλαιο που είναι πάντα στο βυτίο, γι' αυτό δεν μπαίνει στα υπόλοιπα.`}
@@ -184,20 +184,21 @@ function renderSplits(){
 }
 function renderBill(){
   renderList();renderSplits();
-  const R=calc(),u=esc(S.unit),mx=Math.max(...R.rows.map(r=>r.eur),0.0001);
+  const R=calc(),u=esc(S.unit);
   const l=S.fills[R.L],ba=$('billAmt');
   $('period').textContent=R.L>0?`Πληρωμή · Γέμισμα ${R.L+1}${l.d?' · '+dd(l.d):''}`:'Πρόσθεσε ένα γέμισμα με ενδείξεις';
   if(document.activeElement!==ba)ba.value=l&&R.L>0?l.a:'';ba.disabled=!(R.L>0);
   $('bPrev').setAttribute('aria-pressed',S.basis==='prev');$('bBase').setAttribute('aria-pressed',S.basis!=='prev');
   $('bigTot').textContent=f(R.T)+' €';
   $('rate').textContent=R.U?`${f(R.U,1)} ${S.unit} συνολικά · ${f(R.rate,3)} € ανά ${S.unit}`+(R.fx?` · πάγιο ${f(R.fx*100,0)}%`:''):'';
-  $('rows').innerHTML=R.rows.map(r=>`<div class="row"><div class="rh"><b>${esc(r.n)}</b><span class="eur num">${f(r.eur)} €</span></div>
-   <div class="bar"><i style="width:${(r.eur/mx*100).toFixed(1)}%"></i></div>
-   <div class="meta"><span class="num">${r.x?'χωρίς χρέωση':f(r.u,1)+' '+u}</span><span class="num">${f(r.share*100,1)}%</span></div>
-   ${r.bad?'<div class="warn">Η ένδειξη είναι μικρότερη από την αρχική</div>':''}</div>`).join('');
-  $('sumLine').textContent=f(R.rows.reduce((a,r)=>a+r.eur,0))+' €';
   const ow=S.aps.map(()=>0),pd=S.aps.map(()=>0);let pc=0;
   for(let i=1;i<R.L;i++){const s=split(i);if(s){pc++;s.rows.forEach((r,j)=>{ow[j]+=r.eur;pd[j]+=paid(i,j,r.eur)})}}
+  {const bl=pd.map((p,j)=>p-ow[j]),gv=R.rows.map((r,j)=>r.eur-bl[j]),mx=Math.max(...gv,0.0001);
+   $('rows').innerHTML=R.rows.map((r,j)=>`<div class="row"><div class="rh"><b>${esc(r.n)}</b><span class="eur num">${f(gv[j])} €</span></div>
+   <div class="bar"><i style="width:${(Math.max(gv[j],0)/mx*100).toFixed(1)}%"></i></div>
+   <div class="meta"><span class="num">${r.x?'χωρίς χρέωση':f(r.u,1)+' '+u+' · αναλογεί '+f(r.eur)+' €'}</span><span class="num">${Math.abs(bl[j])<0.005?f(r.share*100,1)+'%':(bl[j]>0?'έδωσε παραπάνω ':'χρωστούσε ')+f(Math.abs(bl[j]))+' €'}</span></div>
+   ${r.bad?'<div class="warn">Η ένδειξη είναι μικρότερη από την αρχική</div>':''}</div>`).join('');
+   $('sumLine').textContent=f(gv.reduce((a,v)=>a+v,0))+' €';}
   if(pc){const sum=a=>a.reduce((x,y)=>x+y,0),bal=pd.map((p,j)=>p-ow[j]),now=R.rows.map(r=>r.eur),give=now.map((v,j)=>v-bal[j]),sg=v=>Math.abs(v)<0.005?'0,00':(v>0?'+':'')+f(v);
     $('sofar').innerHTML=`<div style="font-weight:800">Υπόλοιπα μέχρι τώρα</div>
     <div class="note">${pc} ${pc===1?'γέμισμα':'γεμίσματα'} πριν το τελευταίο. Θετική διαφορά = έδωσε παραπάνω.</div>
