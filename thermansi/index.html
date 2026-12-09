@@ -51,6 +51,29 @@ h1{font-size:clamp(30px,5vw,46px);font-weight:800}
 <h1>Μοιρασιά θέρμανσης</h1>
 <p class="sub" style="margin-bottom:8px">Ένας καυστήρας, ένα βυτίο, ο καθένας πληρώνει ό,τι έκαψε.</p>
 <div id="sync" class="syncbar" role="status"></div>
+<style>
+.sp{border:2px solid var(--fl);border-radius:16px;padding:16px;margin:-8px 0 24px;max-width:560px}
+.sp h3{margin:0 0 4px;font-size:18px}.sp .two{margin:10px 0}
+.lnk{background:none;border:0;color:var(--fl);padding:0;min-height:36px;text-decoration:underline}
+</style>
+<div id="sp" class="sp" hidden>
+  <div id="spUnlock" hidden>
+    <h3>Ξεκλείδωμα αυτής της συσκευής</h3>
+    <p class="note" style="margin:0">Γράψε τον κωδικό σου μία φορά. Μετά οι αλλαγές θα αποθηκεύονται σε όλες τις συσκευές.</p>
+    <div class="two" style="grid-template-columns:minmax(0,1fr) auto"><input id="code1" type="password" autocomplete="current-password" aria-label="Κωδικός"><button class="pri" id="unlock">Ξεκλείδωμα</button></div>
+    <button class="lnk" id="toSetup">Πρώτη φορά ή νέο κλειδί;</button>
+  </div>
+  <div id="spSetup" hidden>
+    <h3>Πρώτη ρύθμιση συγχρονισμού</h3>
+    <p class="note" style="margin:0">Γίνεται μία φορά. Το κλειδί κλειδώνεται με τον κωδικό σου και φυλάγεται στο GitHub.</p>
+    <div style="margin-top:10px"><label for="tokIn">Κλειδί GitHub (token)</label><input id="tokIn" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..."></div>
+    <div class="two"><div><label for="codeA">Κωδικός (τουλάχιστον 8)</label><input id="codeA" type="password" autocomplete="new-password"></div>
+    <div><label for="codeB">Ξανά ο κωδικός</label><input id="codeB" type="password" autocomplete="new-password"></div></div>
+    <button class="pri" id="setup">Κλείδωμα και αποθήκευση</button>
+    <button class="lnk" id="toUnlock" style="margin-left:12px">Έχω ήδη κωδικό</button>
+  </div>
+  <div id="spMsg" class="warn" style="margin-top:8px"></div>
+</div>
 <div class="grid">
 <section class="bill" aria-live="polite">
   <style>
@@ -113,12 +136,9 @@ summary{cursor:pointer;font-weight:800;font-size:18px;min-height:36px}
 <details>
   <summary>Διαμερίσματα & ρυθμίσεις</summary>
   <div style="border:1.5px solid var(--line);border-radius:12px;padding:12px;margin:10px 0 16px">
-    <div style="font-weight:800">Συγχρονισμός σε όλες τις συσκευές</div>
-    <p class="note" style="margin:4px 0 8px">Τα στοιχεία αποθηκεύονται στο GitHub (ohtaras/playground). Βάλε το κλειδί (token) μία φορά σε κάθε συσκευή.</p>
-    <label for="tok">Κλειδί GitHub (token)</label>
-    <input id="tok" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="pri" id="tokSave">Σύνδεση</button><button id="tokDel">Αποσύνδεση συσκευής</button></div>
-    <div id="sync2" class="note" style="margin-top:6px"></div>
+    <div style="font-weight:800">Συγχρονισμός</div>
+    <div id="sync2" class="note" style="margin:4px 0 8px"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="tokDel">Αποσύνδεση συσκευής</button><button id="reKey">Νέο κλειδί ή κωδικός</button></div>
   </div>
   <div id="aps" style="margin-top:10px"></div>
   <button id="addAp">+ Διαμέρισμα</button>
@@ -162,15 +182,15 @@ async function push(){if(!tok)return;if(busy){again=true;return}busy=true;status
     else if(!r.ok)throw new Error(r.status);else{sha=(await r.json()).content.sha;status('Αποθηκεύτηκε σε όλες τις συσκευές · '+hhmm(),'ok')}}
   catch(e){status('Δεν αποθηκεύτηκε στο GitHub (χωρίς ίντερνετ;). Θα ξαναδοκιμάσει στην επόμενη αλλαγή.','err')}
   busy=false;if(again){again=false;push()}}
-const save=()=>{saveLocal();if(!tok){status('Χωρίς συγχρονισμό: τα στοιχεία μένουν μόνο σε αυτή τη συσκευή. Ρύθμιση στο «Διαμερίσματα & ρυθμίσεις».','err');return}
+const save=()=>{saveLocal();if(!tok){status('Οι αλλαγές μένουν μόνο σε αυτή τη συσκευή. Ξεκλείδωσε με τον κωδικό σου για να αποθηκεύονται παντού.','err');return}
   if(!ready)return;status('Αλλαγές…');clearTimeout(timer);timer=setTimeout(push,1200)};
 async function syncStart(){
   if(!tok)status('Φόρτωση από το GitHub…');else status('Σύνδεση με GitHub…');
   try{const d=await getRemote();
-    if(d){S=Object.assign({},def,d);saveLocal();all();status(tok?'Συγχρονισμένο με όλες τις συσκευές · '+hhmm():'Μόνο προβολή: φορτώθηκαν τα στοιχεία από το GitHub. Για αλλαγές βάλε κλειδί στο «Διαμερίσματα & ρυθμίσεις».',tok?'ok':'')}
+    if(d){S=Object.assign({},def,d);saveLocal();all();status(tok?'Συγχρονισμένο με όλες τις συσκευές · '+hhmm():'Μόνο προβολή. Για να αποθηκεύονται αλλαγές, ξεκλείδωσε με τον κωδικό σου.',tok?'ok':'')}
     else if(tok){ready=true;await push()}
-    else status('Χωρίς συγχρονισμό: τα στοιχεία μένουν μόνο σε αυτή τη συσκευή. Ρύθμιση στο «Διαμερίσματα & ρυθμίσεις».','err')}
-  catch(e){status(String(e.message)==='401'?'Το κλειδί δεν είναι σωστό. Έλεγξε το token.':'Δεν φορτώθηκε από το GitHub (χωρίς ίντερνετ;). Δείχνω τα στοιχεία αυτής της συσκευής.','err')}
+    else status('Χωρίς συγχρονισμό ακόμα: κάνε την πρώτη ρύθμιση παραπάνω.','err')}
+  catch(e){status(String(e.message)==='401'?'Το κλειδί δεν δουλεύει πια (ίσως έληξε). Πάτα «Νέο κλειδί ή κωδικός».':'Δεν φορτώθηκε από το GitHub (χωρίς ίντερνετ;). Δείχνω τα στοιχεία αυτής της συσκευής.','err')}
   ready=true}
 const has=v=>v!=null&&String(v).trim()!=='';
 const num=v=>{const x=parseFloat(String(v??'').replace(/\s/g,'').replace(/\.(?=.*[.,])/g,'').replace(',','.'));return isNaN(x)?0:x};
@@ -300,10 +320,36 @@ $('copy').onclick=async()=>{const R=calc();
   const t=`Θέρμανση · ${$('period').textContent}\nΣύνολο: ${f(R.T)} € · ${f(R.U,1)} ${S.unit} · ${f(R.rate,3)} €/${S.unit}\n`+
    R.rows.filter(r=>!r.x).map(r=>`${r.n}: ${f(r.u,1)} ${S.unit} → ${f(r.eur)} €`).join('\n');
   try{await navigator.clipboard.writeText(t);$('copied').textContent='Αντιγράφηκε.'}catch(e){$('copied').textContent='Δεν επιτράπηκε η αντιγραφή σε αυτή την προβολή.'}};
-$('tok').value=tok?'••••••••':'';
-$('tokSave').onclick=()=>{const v=$('tok').value.trim();if(!v||v.startsWith('•'))return;tok=v;try{localStorage.setItem('thermansi-token',tok)}catch(e){}$('tok').value='••••••••';ready=false;syncStart()};
-$('tokDel').onclick=()=>{tok='';try{localStorage.removeItem('thermansi-token')}catch(e){}$('tok').value='';sha=null;status('Η συσκευή αποσυνδέθηκε. Τα στοιχεία μένουν μόνο εδώ.','err')};
-all();syncStart();
+const KF='https://api.github.com/repos/ohtaras/playground/contents/thermansi-key.json';
+const u8b=u=>{let o='';u.forEach(c=>o+=String.fromCharCode(c));return btoa(o)},bu8=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+async function dkey(code,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function getKeyFile(h){const r=await fetch(KF+'?ref='+BR+'&_='+Date.now(),{headers:h||{Accept:'application/vnd.github+json'},cache:'no-store'});
+  if(r.status===404)return null;if(!r.ok)throw new Error(r.status);const j=await r.json();return{sha:j.sha,d:JSON.parse(b64d(j.content))}}
+const msg=t=>{$('spMsg').textContent=t};
+function panel(mode){$('sp').hidden=!mode;$('spUnlock').hidden=mode!=='unlock';$('spSetup').hidden=mode!=='setup';msg('')}
+async function initPanel(){if(tok){panel(null);return}try{panel(await getKeyFile()?'unlock':'setup')}catch(e){panel('unlock')}}
+$('toSetup').onclick=()=>panel('setup');$('toUnlock').onclick=()=>panel('unlock');
+$('unlock').onclick=async()=>{const code=$('code1').value;if(!code)return;msg('Έλεγχος…');
+  try{const kf=await getKeyFile();if(!kf){panel('setup');return}
+    const k=await dkey(code,bu8(kf.d.salt));const t=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bu8(kf.d.iv)},k,bu8(kf.d.ct)));
+    tok=t;try{localStorage.setItem('thermansi-token',tok)}catch(e){}$('code1').value='';panel(null);ready=false;syncStart()}
+  catch(e){msg(e&&e.name==='OperationError'?'Λάθος κωδικός.':'Δεν συνδέθηκε με το GitHub. Έλεγξε το ίντερνετ.')}};
+$('code1').addEventListener('keydown',e=>{if(e.key==='Enter')$('unlock').click()});
+$('setup').onclick=async()=>{const t=$('tokIn').value.trim(),a=$('codeA').value,b=$('codeB').value;
+  if(!t)return msg('Επικόλλησε το κλειδί από το GitHub.');if(a.length<8)return msg('Ο κωδικός θέλει τουλάχιστον 8 χαρακτήρες.');if(a!==b)return msg('Οι δύο κωδικοί δεν είναι ίδιοι.');
+  msg('Κλείδωμα…');const h={Accept:'application/vnd.github+json',Authorization:'Bearer '+t};
+  try{const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),k=await dkey(a,salt);
+    const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(t)));
+    const old=await getKeyFile(h).catch(e=>{throw new Error('k'+e.message)});
+    const body={message:'Κλειδί συγχρονισμού θέρμανσης',branch:BR,content:b64e(JSON.stringify({v:1,salt:u8b(salt),iv:u8b(iv),ct:u8b(ct)}))};if(old)body.sha=old.sha;
+    const r=await fetch(KF,{method:'PUT',headers:Object.assign(h,{'Content-Type':'application/json'}),body:JSON.stringify(body)});
+    if(!r.ok)throw new Error('k'+r.status);
+    tok=t;try{localStorage.setItem('thermansi-token',tok)}catch(e){}$('tokIn').value=$('codeA').value=$('codeB').value='';panel(null);ready=false;syncStart()}
+  catch(e){const m=String(e.message);msg(m==='k401'?'Το κλειδί δεν είναι σωστό.':m==='k403'||m==='k404'?'Το κλειδί δεν έχει δικαίωμα εγγραφής στο ohtaras/playground (Contents: Read and write).':'Κάτι πήγε στραβά ('+m+'). Έλεγξε το ίντερνετ και ξαναδοκίμασε.')}};
+$('tokDel').onclick=()=>{tok='';try{localStorage.removeItem('thermansi-token')}catch(e){}sha=null;status('Η συσκευή αποσυνδέθηκε. Ξεκλείδωσε ξανά με τον κωδικό για να αποθηκεύονται οι αλλαγές.','err');initPanel();scrollTo(0,0)};
+$('reKey').onclick=()=>{panel('setup');scrollTo(0,0)};
+all();initPanel();syncStart();
 }
 </script>
 </body>
