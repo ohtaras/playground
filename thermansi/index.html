@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Μοιρασιά θέρμανσης</title>
+<meta name="claude:search" content="Αριθμομηχανή που μοιράζει το κόστος του πετρελαίου θέρμανσης ανάμεσα σε διαμερίσματα με κοινό καυστήρα και βυτίο, ανάλογα με τις ενδείξεις του μετρητή του καθενός. Κρατά σταθερές αρχικές ενδείξεις και μια λίστα γεμισμάτων με ημερομηνία, ποσό και ενδείξεις. Μοιράζει όλα τα χρήματα με βάση τη συνολική κατανάλωση από την αρχή. Μοιάζει με φύλλο κοινοχρήστων θέρμανσης.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: πρακτικό, καθαρό, σαν φύλλο κοινοχρήστων
+   IDEA: το τετράδιο με τα γεμίσματα, γίνεται λογαριασμός
+   PICTURE: ο λογαριασμός με μπάρες ανά οικογένεια, μεγάλο ποσό
+   COLOUR and TYPE: λευκό, κάρβουνο, φλόγα #d9480f, Manrope
+   LAYOUT: μία στήλη στο κινητό, δύο στήλες σε φαρδιά οθόνη */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16120f);--ink:light-dark(#1d1a17,#f3ede8);--mut:light-dark(#6b625a,#a99e94);--line:light-dark(#e8e1da,#352c25);--card:light-dark(#faf6f2,#211a15);--fl:light-dark(#d9480f,#ff7a3d);--fl2:light-dark(#ffe3d3,#4a2412);--warn:light-dark(#b00020,#ff6b7d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.08;text-wrap:balance;margin:0}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(18px,4vw,44px) max(4vw,14px)}
+input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 11px;width:100%;min-height:44px}
+input:focus-visible,button:focus-visible{outline:3px solid var(--fl);outline-offset:1px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--fl);border-color:var(--fl);color:#fff}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+h1{font-size:clamp(30px,5vw,46px);font-weight:800}
+.sub{color:var(--mut);margin:6px 0 22px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(18px,3vw,36px);align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.bill{background:var(--card);border-radius:18px;padding:clamp(18px,3vw,28px);border:1px solid var(--line)}
+@media(min-width:821px){.bill{position:sticky;top:16px}}
+.big{font-size:clamp(34px,7vw,52px);font-weight:800;color:var(--fl);line-height:1}
+.rate{color:var(--mut);margin-top:6px}
+.row{margin-top:16px}
+.rh{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.rh b{font-size:18px}.rh .eur{font-size:22px;font-weight:800}
+.bar{height:12px;background:var(--fl2);border-radius:6px;margin:6px 0 3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--fl);border-radius:6px;transition:width .4s}
+.meta{font-size:14px;color:var(--mut);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tot{border-top:2px solid var(--ink);margin-top:18px;padding-top:12px;display:flex;justify-content:space-between;font-weight:800;font-size:18px}
+.warn{color:var(--warn);font-weight:600;font-size:14px}
+</style>
+<h1>Μοιρασιά θέρμανσης</h1>
+<p class="sub">Ένας καυστήρας, ένα βυτίο, ο καθένας πληρώνει ό,τι έκαψε από τις αρχικές ενδείξεις μέχρι σήμερα.</p>
+<div class="grid">
+<section class="bill" aria-live="polite">
+  <style>
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 4px}
+  .seg button{font-size:14px;padding:6px 8px;line-height:1.2}
+  .seg button[aria-pressed=true]{background:var(--fl);border-color:var(--fl);color:#fff}
+  .amt{font-size:28px;font-weight:800;color:var(--fl);max-width:260px}
+  </style>
+  <div style="color:var(--mut);font-weight:600" id="period"></div>
+  <label for="billAmt" style="margin-top:10px">Πόσα βάλαμε πετρέλαιο (€)</label>
+  <input id="billAmt" class="amt num" inputmode="decimal">
+  <div style="font-size:14px;font-weight:600;color:var(--mut);margin-top:12px">Μοιρασιά με βάση την κατανάλωση</div>
+  <div class="seg"><button id="bPrev">από το προηγούμενο γέμισμα</button><button id="bBase">από τις αρχικές ενδείξεις</button></div>
+  <div class="big num" id="bigTot" hidden>—</div>
+  <div class="rate num" id="rate"></div>
+  <div id="rows"></div>
+  <div class="tot"><span>Σύνολο</span><span class="num" id="sumLine"></span></div>
+  <div style="margin-top:18px"><button id="copy">Αντιγραφή για Viber/WhatsApp</button></div>
+  <div id="copied" class="sub" style="font-size:14px;margin:8px 0 0"></div>
+</section>
+
+<section>
+<style>
+h2{font-size:22px;margin:0 0 10px}
+.f{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.f.base{border:2px solid var(--fl)}
+.fh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.fh b{font-size:17px}
+.tag{font-size:13px;font-weight:600;color:var(--fl)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px}
+label{font-size:14px;font-weight:600;color:var(--mut);display:block;margin-bottom:4px}
+.rd{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.used{font-size:14px;color:var(--mut);margin-top:8px}
+.del{min-width:44px;padding:0 12px;color:var(--mut)}
+.del.sure{color:#fff;background:var(--warn);border-color:var(--warn)}
+.ap{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;margin-bottom:8px}
+.chk{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut);white-space:nowrap}
+.chk input{width:22px;height:22px;min-height:0;accent-color:var(--fl)}
+.note{font-size:13px;color:var(--mut)}
+details{border-top:1px solid var(--line);margin-top:24px;padding-top:12px}
+summary{cursor:pointer;font-weight:800;font-size:18px;min-height:36px}
+</style>
+<h2>Γεμίσματα</h2>
+<p class="note" style="margin-top:-4px">Τη μέρα που μπαίνει πετρέλαιο, πάτα «Νέο γέμισμα», γράψε τις ενδείξεις πριν το γέμισμα και το ποσό. Η κάρτα «Πληρωμή» δείχνει πόσα βάζει ο καθένας γι' αυτό το γέμισμα.</p>
+<button class="pri" id="addFill" style="width:100%">+ Νέο γέμισμα</button>
+<details id="fBox" style="margin-top:14px">
+  <summary id="fSum">Καταχωρημένα γεμίσματα</summary>
+  <div id="fList" class="note" style="margin:6px 0 12px"></div>
+  <div id="fills"></div>
+</details>
+
+<details>
+  <summary>Διαμερίσματα & ρυθμίσεις</summary>
+  <div id="aps" style="margin-top:10px"></div>
+  <button id="addAp">+ Διαμέρισμα</button>
+  <div class="two" style="margin-top:14px">
+    <div><label for="fixed">Πάγιο ισόποσα (%)</label><input id="fixed" inputmode="decimal"></div>
+    <div><label for="unit">Μονάδα μετρητή</label><input id="unit"></div>
+  </div>
+  <p class="note">Πάγιο 0% = όλα με βάση την κατανάλωση. Π.χ. 20% σημαίνει ότι το 20% του ποσού μοιράζεται ίσα σε όλους. «Χωρίς χρέωση» = το διαμέρισμα δεν πληρώνει, π.χ. αν είναι κλειστό.</p>
+</details>
+<p class="note" style="margin-top:18px">Τα στοιχεία μένουν αποθηκευμένα σε αυτή τη συσκευή. Οι αρχικές ενδείξεις και τα πρώτα γεμίσματα είναι από το τετράδιο.</p>
+</section>
+</div>
+</div>
+
+<script>
+{
+const KEY='thermansi-v2';
+const def={fixed:0,unit:'kWh',basis:'prev',
+ aps:[{n:'Φώτης'},{n:'Ζωή'},{n:'Σπύρος'},{n:'Μάριος'},{n:'Κάτω',x:true}],
+ fills:[
+  {d:'',a:'1390',r:['2213','2255','774','2145','3591']},
+  {d:'',a:'1390',r:['2321,9','2337,4','854,1','2203','3591,2']},
+  {d:'2026-12-09',a:'1390',r:['2380,7','2437,7','931,7','2238,7','3591,9']}]};
+let S;try{S=Object.assign({},def,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){S=JSON.parse(JSON.stringify(def))}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const has=v=>v!=null&&String(v).trim()!=='';
+const num=v=>{const x=parseFloat(String(v??'').replace(/\s/g,'').replace(/\.(?=.*[.,])/g,'').replace(',','.'));return isNaN(x)?0:x};
+const f=(v,d=2)=>v.toLocaleString('el-GR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`};
+const dd=s=>{if(!s)return '';const [y,m,d]=s.split('-');return `${d}/${m}/${y}`};
+const full=fl=>S.aps.every((a,i)=>a.x||has(fl.r[i]));
+
+function calc(){
+  let L=-1;S.fills.forEach((fl,i)=>{if(i>0&&full(fl))L=i});
+  const last=L>0?S.fills[L]:null,base=(S.basis==='prev'&&L>0?S.fills[L-1]:S.fills[0])||{r:[]};
+  const T=last?num(last.a):0;
+  const rows=S.aps.map((a,i)=>{const d=last?num(last.r[i])-num(base.r[i]):0;return{n:a.n,x:!!a.x,bad:d<0,u:a.x?0:Math.max(d,0)}});
+  const U=rows.reduce((s,r)=>s+r.u,0),fx=Math.min(Math.max(num(S.fixed),0),100)/100,n=rows.filter(r=>!r.x).length||1;
+  rows.forEach(r=>{r.share=U?r.u/U:0;r.eur=(r.x?0:T*fx/n)+(U?T*(1-fx)*r.share:0)});
+  return{T,U,fx,rows,rate:U?T*(1-fx)/U:0,L,cnt:Math.max(L,0)};
+}
+function renderBill(){
+  renderList();
+  const R=calc(),u=esc(S.unit),mx=Math.max(...R.rows.map(r=>r.eur),0.0001);
+  const l=S.fills[R.L],ba=$('billAmt');
+  $('period').textContent=R.L>0?`Πληρωμή · Γέμισμα ${R.L+1}${l.d?' · '+dd(l.d):''}`:'Πρόσθεσε ένα γέμισμα με ενδείξεις';
+  if(document.activeElement!==ba)ba.value=l&&R.L>0?l.a:'';ba.disabled=!(R.L>0);
+  $('bPrev').setAttribute('aria-pressed',S.basis==='prev');$('bBase').setAttribute('aria-pressed',S.basis!=='prev');
+  $('bigTot').textContent=f(R.T)+' €';
+  $('rate').textContent=R.U?`${f(R.U,1)} ${S.unit} συνολικά · ${f(R.rate,3)} € ανά ${S.unit}`+(R.fx?` · πάγιο ${f(R.fx*100,0)}%`:''):'';
+  $('rows').innerHTML=R.rows.map(r=>`<div class="row"><div class="rh"><b>${esc(r.n)}</b><span class="eur num">${f(r.eur)} €</span></div>
+   <div class="bar"><i style="width:${(r.eur/mx*100).toFixed(1)}%"></i></div>
+   <div class="meta"><span class="num">${r.x?'χωρίς χρέωση':f(r.u,1)+' '+u}</span><span class="num">${f(r.share*100,1)}%</span></div>
+   ${r.bad?'<div class="warn">Η ένδειξη είναι μικρότερη από την αρχική</div>':''}</div>`).join('');
+  $('sumLine').textContent=f(R.rows.reduce((a,r)=>a+r.eur,0))+' €';
+  S.fills.forEach((fl,i)=>{const el=$('u'+i);if(!el)return;
+    if(i===0){el.textContent='Βάση: από εδώ μετράει η κατανάλωση';return}
+    const p=S.fills[i-1];const k=S.aps.reduce((s,a,j)=>s+(a.x||!has(fl.r[j])||!has(p.r[j])?0:num(fl.r[j])-num(p.r[j])),0);
+    el.textContent=`Κατανάλωση από το προηγούμενο: ${f(k,1)} ${S.unit}`+(i===R.L?' · τελευταίες ενδείξεις στη μοιρασιά':'')});
+}
+function renderList(){
+  $('fSum').textContent=`Καταχωρημένα γεμίσματα (${S.fills.length})`;
+  $('fList').innerHTML=S.fills.map((fl,i)=>`<div class="num">${i===0?'Βάση':'Γέμισμα '+(i+1)} · ${esc(dd(fl.d)||'χωρίς ημερομηνία')} · ${esc(fl.a)} €</div>`).join('');
+}
+function renderFills(){
+  $('fills').innerHTML=S.fills.map((fl,i)=>`<div class="f${i===0?' base':''}">
+   <div class="fh"><div><b>${i===0?'Αρχικές ενδείξεις':'Γέμισμα '+(i+1)}</b>${i===0?' <span class="tag">σταθερή βάση</span>':''}</div>
+   ${i>0?`<button class="del" data-del="${i}" aria-label="Διαγραφή γεμίσματος">✕</button>`:''}</div>
+   <div class="two"><div><label for="d${i}">Ημερομηνία</label><input type="date" id="d${i}" data-f="${i}" data-k="d" value="${esc(fl.d)}"></div>
+   <div><label for="a${i}">Ποσό γεμίσματος (€)</label><input id="a${i}" inputmode="decimal" data-f="${i}" data-k="a" value="${esc(fl.a)}"></div></div>
+   <div class="rd">${S.aps.map((a,j)=>`<div><label for="r${i}_${j}">${esc(a.n)}</label><input id="r${i}_${j}" inputmode="decimal" data-f="${i}" data-j="${j}" value="${esc(fl.r[j])}" placeholder="${esc(i>0?S.fills[i-1].r[j]:'')}"></div>`).join('')}</div>
+   <div class="used num" id="u${i}"></div></div>`).join('');
+}
+function renderAps(){
+  $('aps').innerHTML=S.aps.map((a,i)=>`<div class="ap"><input aria-label="Όνομα" data-ap="${i}" value="${esc(a.n)}">
+   <label class="chk"><input type="checkbox" data-x="${i}" ${a.x?'checked':''}> Χωρίς χρέωση</label>
+   <button class="del" data-delap="${i}" aria-label="Διαγραφή διαμερίσματος">✕</button></div>`).join('');
+  $('fixed').value=String(S.fixed).replace('.',',');$('unit').value=S.unit;
+}
+function all(){renderFills();renderAps();renderBill()}
+
+$('fills').addEventListener('input',e=>{const t=e.target,i=t.dataset.f;if(i==null)return;
+  if(t.dataset.j!=null)S.fills[i].r[t.dataset.j]=t.value;else S.fills[i][t.dataset.k]=t.value;save();renderBill()});
+$('fills').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;
+  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Διαγραφή;';setTimeout(()=>{b.classList.remove('sure');b.textContent='✕'},3000);return}
+  S.fills.splice(+b.dataset.del,1);save();all()});
+$('aps').addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.x!=null)S.aps[t.dataset.x].x=t.checked;else if(t.dataset.ap!=null)S.aps[t.dataset.ap].n=t.value;else return;
+  save();renderBill();if(t.dataset.ap!=null){S.aps.forEach((a,j)=>{S.fills.forEach((fl,i)=>{const l=document.querySelector(`label[for="r${i}_${j}"]`);if(l)l.textContent=a.n})})}});
+$('aps').addEventListener('click',e=>{const b=e.target.closest('[data-delap]');if(!b)return;
+  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Διαγραφή;';setTimeout(()=>{b.classList.remove('sure');b.textContent='✕'},3000);return}
+  const j=+b.dataset.delap;S.aps.splice(j,1);S.fills.forEach(fl=>fl.r.splice(j,1));save();all()});
+$('addAp').onclick=()=>{S.aps.push({n:'Νέο'});S.fills.forEach(fl=>fl.r.push(''));save();all()};
+$('billAmt').addEventListener('input',e=>{const R=calc();if(R.L<1)return;S.fills[R.L].a=e.target.value;save();renderBill();
+  const a=$('a'+R.L);if(a)a.value=e.target.value});
+$('bPrev').onclick=()=>{S.basis='prev';save();renderBill()};
+$('bBase').onclick=()=>{S.basis='base';save();renderBill()};
+$('fixed').addEventListener('input',e=>{S.fixed=e.target.value;save();renderBill()});
+$('unit').addEventListener('input',e=>{S.unit=e.target.value;save();renderBill()});
+$('addFill').onclick=()=>{const p=S.fills[S.fills.length-1];S.fills.push({d:today(),a:p?p.a:'',r:S.aps.map(()=>'')});save();all();$('fBox').open=true;
+  const n=S.fills.length-1,el=$('r'+n+'_0');if(el){el.scrollIntoView({block:'center'});el.focus({preventScroll:true})}};
+$('copy').onclick=async()=>{const R=calc();
+  const t=`Θέρμανση · ${$('period').textContent}\nΣύνολο: ${f(R.T)} € · ${f(R.U,1)} ${S.unit} · ${f(R.rate,3)} €/${S.unit}\n`+
+   R.rows.filter(r=>!r.x).map(r=>`${r.n}: ${f(r.u,1)} ${S.unit} → ${f(r.eur)} €`).join('\n');
+  try{await navigator.clipboard.writeText(t);$('copied').textContent='Αντιγράφηκε.'}catch(e){$('copied').textContent='Δεν επιτράπηκε η αντιγραφή σε αυτή την προβολή.'}};
+all();
+}
+</script>
+</body>
+</html>
