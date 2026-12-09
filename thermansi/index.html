@@ -97,8 +97,7 @@ h1{font-size:clamp(30px,5vw,46px);font-weight:800}
   <div style="color:var(--mut);font-weight:600" id="period"></div>
   <label for="billAmt" style="margin-top:10px">Πόσα βάλαμε πετρέλαιο (€)</label>
   <input id="billAmt" class="amt num" inputmode="decimal">
-  <div style="font-size:14px;font-weight:600;color:var(--mut);margin-top:12px">Μοιρασιά με βάση την κατανάλωση</div>
-  <div class="seg"><button id="bPrev">από το προηγούμενο γέμισμα</button><button id="bBase">από τις αρχικές ενδείξεις</button></div>
+  <div class="note" style="margin-top:8px">Μοιράζεται με βάση όσα έκαψε ο καθένας από το προηγούμενο γέμισμα.</div>
   <div class="big num" id="bigTot" hidden>—</div>
   <div class="rate num" id="rate"></div>
   <div id="rows"></div>
@@ -215,7 +214,7 @@ const full=fl=>S.aps.every((a,i)=>a.x||has(fl.r[i]));
 
 function calc(){
   let L=-1;S.fills.forEach((fl,i)=>{if(i>0&&full(fl))L=i});
-  const last=L>0?S.fills[L]:null,base=(S.basis==='prev'&&L>0?S.fills[L-1]:S.fills[0])||{r:[]};
+  const last=L>0?S.fills[L]:null,base=(L>0?S.fills[L-1]:S.fills[0])||{r:[]};
   const T=last?num(last.a):0;
   const rows=S.aps.map((a,i)=>{const d=last?num(last.r[i])-num(base.r[i]):0;return{n:a.n,x:!!a.x,bad:d<0,u:a.x?0:Math.max(d,0)}});
   const U=rows.reduce((s,r)=>s+r.u,0),fx=Math.min(Math.max(num(S.fixed),0),100)/100,n=rows.filter(r=>!r.x).length||1;
@@ -258,7 +257,6 @@ function renderBill(){
   const l=S.fills[R.L],ba=$('billAmt');
   $('period').textContent=R.L>0?`Πληρωμή · Γέμισμα ${R.L+1}${l.d?' · '+dd(l.d):''}`:'Πρόσθεσε ένα γέμισμα με ενδείξεις';
   if(document.activeElement!==ba)ba.value=l&&R.L>0?l.a:'';ba.disabled=!(R.L>0);
-  $('bPrev').setAttribute('aria-pressed',S.basis==='prev');$('bBase').setAttribute('aria-pressed',S.basis!=='prev');
   $('bigTot').textContent=f(R.T)+' €';
   $('rate').textContent=R.U?`${f(R.U,1)} ${S.unit} συνολικά · ${f(R.rate,3)} € ανά ${S.unit}`+(R.fx?` · πάγιο ${f(R.fx*100,0)}%`:''):'';
   const ow=S.aps.map(()=>0),pd=S.aps.map(()=>0);let pc=0;
@@ -322,8 +320,6 @@ $('aps').addEventListener('click',e=>{const b=e.target.closest('[data-delap]');i
 $('addAp').onclick=()=>{S.aps.push({n:'Νέο'});S.fills.forEach(fl=>fl.r.push(''));save();all()};
 $('billAmt').addEventListener('input',e=>{const R=calc();if(R.L<1)return;S.fills[R.L].a=e.target.value;save();renderBill();
   const a=$('a'+R.L);if(a)a.value=e.target.value});
-$('bPrev').onclick=()=>{S.basis='prev';save();renderBill()};
-$('bBase').onclick=()=>{S.basis='base';save();renderBill()};
 $('fixed').addEventListener('input',e=>{S.fixed=e.target.value;save();renderBill()});
 $('unit').addEventListener('input',e=>{S.unit=e.target.value;save();renderBill()});
 $('addFill').onclick=()=>{const p=S.fills[S.fills.length-1];S.fills.push({d:today(),a:p?p.a:'',r:S.aps.map(()=>'')});save();all();$('fBox').open=true;
