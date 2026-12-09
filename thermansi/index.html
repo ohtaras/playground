@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Μοιρασιά θέρμανσης</title>
+<title>e_Thermansi</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="e_Thermansi">
 <meta name="claude:search" content="Αριθμομηχανή που μοιράζει το κόστος του πετρελαίου θέρμανσης ανάμεσα σε διαμερίσματα με κοινό καυστήρα και βυτίο, ανάλογα με τις ενδείξεις του μετρητή του καθενός. Κρατά σταθερές αρχικές ενδείξεις και μια λίστα γεμισμάτων με ημερομηνία, ποσό και ενδείξεις. Μοιράζει όλα τα χρήματα με βάση τη συνολική κατανάλωση από την αρχή. Μοιάζει με φύλλο κοινοχρήστων θέρμανσης.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
@@ -48,8 +51,17 @@ h1{font-size:clamp(30px,5vw,46px);font-weight:800}
 .warn{color:var(--warn);font-weight:600;font-size:14px}
 .syncbar{font-size:14px;font-weight:600;margin-bottom:20px;color:var(--mut)}.syncbar.ok{color:light-dark(#1b7a3a,#5fd38a)}.syncbar.err{color:var(--warn)}
 </style>
-<h1>Μοιρασιά θέρμανσης</h1>
-<p class="sub" style="margin-bottom:8px">Ένας καυστήρας, ένα βυτίο, ο καθένας πληρώνει ό,τι έκαψε.</p>
+<style>
+.brand{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.brand img{width:clamp(52px,9vw,68px);height:auto;border-radius:16px;box-shadow:0 6px 18px rgba(194,54,10,.28)}
+.brand h1 span{color:var(--fl)}
+.by{font-size:13px;color:var(--mut);margin-top:2px;letter-spacing:.01em}
+</style>
+<header class="brand">
+  <img src="logo.svg" alt="" width="68" height="68">
+  <div><h1>e_<span>Thermansi</span></h1><div class="by">Created by Spiros Ohtaras</div></div>
+</header>
+<p class="sub" style="margin-bottom:8px">Μοιρασιά θέρμανσης: ένας καυστήρας, ένα βυτίο, ο καθένας πληρώνει ό,τι έκαψε.</p>
 <div id="sync" class="syncbar" role="status"></div>
 <style>
 .sp{border:2px solid var(--fl);border-radius:16px;padding:16px;margin:-8px 0 24px;max-width:560px}
@@ -317,7 +329,7 @@ $('unit').addEventListener('input',e=>{S.unit=e.target.value;save();renderBill()
 $('addFill').onclick=()=>{const p=S.fills[S.fills.length-1];S.fills.push({d:today(),a:p?p.a:'',r:S.aps.map(()=>'')});save();all();$('fBox').open=true;
   const n=S.fills.length-1,el=$('r'+n+'_0');if(el){el.scrollIntoView({block:'center'});el.focus({preventScroll:true})}};
 $('copy').onclick=async()=>{const R=calc();
-  const t=`Θέρμανση · ${$('period').textContent}\nΣύνολο: ${f(R.T)} € · ${f(R.U,1)} ${S.unit} · ${f(R.rate,3)} €/${S.unit}\n`+
+  const t=`e_Thermansi · ${$('period').textContent}\nΣύνολο: ${f(R.T)} € · ${f(R.U,1)} ${S.unit} · ${f(R.rate,3)} €/${S.unit}\n`+
    R.rows.filter(r=>!r.x).map(r=>`${r.n}: ${f(r.u,1)} ${S.unit} → ${f(r.eur)} €`).join('\n');
   try{await navigator.clipboard.writeText(t);$('copied').textContent='Αντιγράφηκε.'}catch(e){$('copied').textContent='Δεν επιτράπηκε η αντιγραφή σε αυτή την προβολή.'}};
 const KF='https://api.github.com/repos/ohtaras/playground/contents/thermansi-key.json';
