@@ -94,6 +94,7 @@ label{font-size:14px;font-weight:600;color:var(--mut);display:block;margin-botto
 .tb td{padding:4px 0;border-bottom:1px solid var(--line)}
 .tb th+th,.tb td+td{text-align:right}
 .tb tfoot td{font-weight:800;border-bottom:0}
+.pin{width:86px;min-height:38px;padding:6px 8px;text-align:right;font-size:16px;float:right}
 details{border-top:1px solid var(--line);margin-top:24px;padding-top:12px}
 summary{cursor:pointer;font-weight:800;font-size:18px;min-height:36px}
 </style>
@@ -158,15 +159,27 @@ function split(i){
   const U=rows.reduce((s,r)=>s+r.u,0),n=rows.filter(r=>!r.x).length||1;
   rows.forEach(r=>{r.eur=(r.x?0:T*fx/n)+(U?T*(1-fx)*r.u/U:0)});return{T,U,rows};
 }
-const tbl=(rows,uT,eT,head)=>`<table class="tb"><thead><tr><th>${head}</th><th>${esc(S.unit)}</th><th>€</th></tr></thead><tbody>${
-  rows.map(r=>`<tr><td>${esc(r.n)}</td><td class="num">${r.x?'—':f(r.u,1)}</td><td class="num">${r.x?'—':f(r.eur)}</td></tr>`).join('')}</tbody>
-  <tfoot><tr><td>Σύνολο</td><td class="num">${f(uT,1)}</td><td class="num">${f(eT)}</td></tr></tfoot></table>`;
+const paid=(i,j,owed)=>{const v=(S.fills[i].pay||[])[j];return has(v)?num(v):owed};
+function fillTable(i){
+  return `<table class="tb"><thead><tr><th>Γέμισμα ${i+1}</th><th>${esc(S.unit)}</th><th>Αναλογεί</th><th>Έδωσε</th></tr></thead><tbody>${
+   S.aps.map((a,j)=>`<tr><td>${esc(a.n)}</td><td class="num" id="k${i}_${j}"></td><td class="num" id="e${i}_${j}"></td>
+   <td><input class="pin num" inputmode="decimal" data-pf="${i}" data-pj="${j}" id="p${i}_${j}" aria-label="Έδωσε ${esc(a.n)}" value="${esc((S.fills[i].pay||[])[j])}"></td></tr>`).join('')}</tbody>
+   <tfoot><tr><td>Σύνολο</td><td class="num" id="kT${i}"></td><td class="num" id="eT${i}"></td><td class="num" id="pT${i}"></td></tr></tfoot></table>
+   <div class="note">Άφησε το «Έδωσε» κενό αν έδωσε ακριβώς όσο του αναλογεί.</div>`;
+}
 function renderSplits(){
-  const agg=S.aps.map(a=>({n:a.n,x:!!a.x,u:0,eur:0}));let aU=0,aT=0,cnt=0;
-  S.fills.forEach((fl,i)=>{const el=$('t'+i);const s=i>0?split(i):null;
-    if(el)el.innerHTML=s?tbl(s.rows,s.U,s.T,'Πληρωμή γεμίσματος'):'';
-    if(s){cnt++;aU+=s.U;aT+=s.T;s.rows.forEach((r,j)=>{agg[j].u+=r.u;agg[j].eur+=r.eur})}});
-  $('agg').innerHTML=cnt?`<div style="font-weight:800;margin-bottom:2px">Σύνολα όλων των γεμισμάτων (${cnt})</div>`+tbl(agg,aU,aT,'Οικογένεια'):'';
+  const agg=S.aps.map(a=>({n:a.n,x:!!a.x,u:0,e:0,p:0}));let cnt=0;
+  S.fills.forEach((fl,i)=>{if(i<1||!$('k'+i+'_0'))return;const s=split(i);let pT=0;
+    S.aps.forEach((a,j)=>{const r=s&&s.rows[j];const o=r?r.eur:0,pd=r?paid(i,j,o):0;pT+=pd;
+      $('k'+i+'_'+j).textContent=r?(r.x?'—':f(r.u,1)):'—';$('e'+i+'_'+j).textContent=r?(r.x?'—':f(o)):'—';
+      $('p'+i+'_'+j).placeholder=r?f(o):'';
+      if(r){agg[j].u+=r.u;agg[j].e+=o;agg[j].p+=pd}});
+    $('kT'+i).textContent=s?f(s.U,1):'';$('eT'+i).textContent=s?f(s.T):'';$('pT'+i).textContent=s?f(pT):'';if(s)cnt++});
+  const t=k=>agg.reduce((a,r)=>a+r[k],0);
+  $('agg').innerHTML=cnt?`<div style="font-weight:800;margin-bottom:2px">Σύνολα όλων των γεμισμάτων (${cnt})</div>
+   <table class="tb"><thead><tr><th>Οικογένεια</th><th>${esc(S.unit)}</th><th>Αναλογεί</th><th>Έδωσε</th></tr></thead><tbody>${
+   agg.map(r=>`<tr><td>${esc(r.n)}</td><td class="num">${f(r.u,1)}</td><td class="num">${f(r.e)}</td><td class="num">${f(r.p)}</td></tr>`).join('')}</tbody>
+   <tfoot><tr><td>Σύνολο</td><td class="num">${f(t('u'),1)}</td><td class="num">${f(t('e'))}</td><td class="num">${f(t('p'))}</td></tr></tfoot></table>`:'';
 }
 function renderBill(){
   renderList();renderSplits();
@@ -182,14 +195,19 @@ function renderBill(){
    <div class="meta"><span class="num">${r.x?'χωρίς χρέωση':f(r.u,1)+' '+u}</span><span class="num">${f(r.share*100,1)}%</span></div>
    ${r.bad?'<div class="warn">Η ένδειξη είναι μικρότερη από την αρχική</div>':''}</div>`).join('');
   $('sumLine').textContent=f(R.rows.reduce((a,r)=>a+r.eur,0))+' €';
-  const prev=S.aps.map(()=>0);let pc=0;
-  for(let i=1;i<R.L;i++){const s=split(i);if(s){pc++;s.rows.forEach((r,j)=>prev[j]+=r.eur)}}
-  if(pc){const sum=a=>a.reduce((x,y)=>x+y,0),now=R.rows.map(r=>r.eur);
-    $('sofar').innerHTML=`<div style="font-weight:800">Πληρωμές μέχρι τώρα</div>
-    <div class="note">Μέχρι πριν το τελευταίο γέμισμα (${pc} ${pc===1?'γέμισμα':'γεμίσματα'}), μαζί με το σημερινό</div>
-    <table class="tb"><thead><tr><th>Οικογένεια</th><th>Μέχρι τώρα</th><th>Σήμερα</th><th>Σύνολο</th></tr></thead><tbody>${
-     R.rows.map((r,j)=>`<tr><td>${esc(r.n)}</td><td class="num">${r.x?'—':f(prev[j])}</td><td class="num">${r.x?'—':f(now[j])}</td><td class="num">${r.x?'—':f(prev[j]+now[j])}</td></tr>`).join('')}</tbody>
-    <tfoot><tr><td>Σύνολο</td><td class="num">${f(sum(prev))}</td><td class="num">${f(sum(now))}</td><td class="num">${f(sum(prev)+sum(now))}</td></tr></tfoot></table>`;
+  const ow=S.aps.map(()=>0),pd=S.aps.map(()=>0);let pc=0;
+  for(let i=1;i<R.L;i++){const s=split(i);if(s){pc++;s.rows.forEach((r,j)=>{ow[j]+=r.eur;pd[j]+=paid(i,j,r.eur)})}}
+  if(pc){const sum=a=>a.reduce((x,y)=>x+y,0),bal=pd.map((p,j)=>p-ow[j]),now=R.rows.map(r=>r.eur),give=now.map((v,j)=>v-bal[j]),sg=v=>Math.abs(v)<0.005?'0,00':(v>0?'+':'')+f(v);
+    $('sofar').innerHTML=`<div style="font-weight:800">Υπόλοιπα μέχρι τώρα</div>
+    <div class="note">${pc} ${pc===1?'γέμισμα':'γεμίσματα'} πριν το τελευταίο. Θετική διαφορά = έδωσε παραπάνω.</div>
+    <table class="tb"><thead><tr><th>Οικογένεια</th><th>Αναλογούσε</th><th>Έδωσε</th><th>Διαφορά</th></tr></thead><tbody>${
+     R.rows.map((r,j)=>`<tr><td>${esc(r.n)}</td><td class="num">${f(ow[j])}</td><td class="num">${f(pd[j])}</td><td class="num">${sg(bal[j])}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Σύνολο</td><td class="num">${f(sum(ow))}</td><td class="num">${f(sum(pd))}</td><td class="num">${sg(sum(bal))}</td></tr></tfoot></table>
+    <div style="font-weight:800;margin-top:20px">Να δώσει σήμερα</div>
+    <div class="note">Η αναλογία σήμερα μείον όσα έδωσε παραπάνω (ή συν όσα χρωστάει)</div>
+    <table class="tb"><thead><tr><th>Οικογένεια</th><th>Αναλογεί</th><th>Συμψηφ.</th><th>Να δώσει</th></tr></thead><tbody>${
+     R.rows.map((r,j)=>`<tr><td>${esc(r.n)}</td><td class="num">${f(now[j])}</td><td class="num">${sg(-bal[j])}</td><td class="num"><b>${f(give[j])}</b></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Σύνολο</td><td class="num">${f(sum(now))}</td><td class="num">${sg(-sum(bal))}</td><td class="num">${f(sum(give))}</td></tr></tfoot></table>`;
   }else $('sofar').innerHTML='';
   S.fills.forEach((fl,i)=>{const el=$('u'+i);if(!el)return;
     if(i===0){el.textContent='Βάση: από εδώ μετράει η κατανάλωση';return}
@@ -207,7 +225,7 @@ function renderFills(){
    <div class="two"><div><label for="d${i}">Ημερομηνία</label><input type="date" id="d${i}" data-f="${i}" data-k="d" value="${esc(fl.d)}"></div>
    <div><label for="a${i}">Ποσό γεμίσματος (€)</label><input id="a${i}" inputmode="decimal" data-f="${i}" data-k="a" value="${esc(fl.a)}"></div></div>
    <div class="rd">${S.aps.map((a,j)=>`<div><label for="r${i}_${j}">${esc(a.n)}</label><input id="r${i}_${j}" inputmode="decimal" data-f="${i}" data-j="${j}" value="${esc(fl.r[j])}" placeholder="${esc(i>0?S.fills[i-1].r[j]:'')}"></div>`).join('')}</div>
-   <div class="used num" id="u${i}"></div><div id="t${i}"></div></div>`).join('');
+   <div class="used num" id="u${i}"></div>${i>0?fillTable(i):''}</div>`).join('');
 }
 function renderAps(){
   $('aps').innerHTML=S.aps.map((a,i)=>`<div class="ap"><input aria-label="Όνομα" data-ap="${i}" value="${esc(a.n)}">
@@ -217,7 +235,8 @@ function renderAps(){
 }
 function all(){renderFills();renderAps();renderBill()}
 
-$('fills').addEventListener('input',e=>{const t=e.target,i=t.dataset.f;if(i==null)return;
+$('fills').addEventListener('input',e=>{const t=e.target;if(t.dataset.pf!=null){const fl=S.fills[t.dataset.pf];fl.pay=fl.pay||[];fl.pay[t.dataset.pj]=t.value;save();renderBill();return}
+  const i=t.dataset.f;if(i==null)return;
   if(t.dataset.j!=null)S.fills[i].r[t.dataset.j]=t.value;else S.fills[i][t.dataset.k]=t.value;save();renderBill()});
 $('fills').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;
   if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Διαγραφή;';setTimeout(()=>{b.classList.remove('sure');b.textContent='✕'},3000);return}
@@ -227,7 +246,7 @@ $('aps').addEventListener('input',e=>{const t=e.target;
   save();renderBill();if(t.dataset.ap!=null){S.aps.forEach((a,j)=>{S.fills.forEach((fl,i)=>{const l=document.querySelector(`label[for="r${i}_${j}"]`);if(l)l.textContent=a.n})})}});
 $('aps').addEventListener('click',e=>{const b=e.target.closest('[data-delap]');if(!b)return;
   if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Διαγραφή;';setTimeout(()=>{b.classList.remove('sure');b.textContent='✕'},3000);return}
-  const j=+b.dataset.delap;S.aps.splice(j,1);S.fills.forEach(fl=>fl.r.splice(j,1));save();all()});
+  const j=+b.dataset.delap;S.aps.splice(j,1);S.fills.forEach(fl=>{fl.r.splice(j,1);if(fl.pay)fl.pay.splice(j,1)});save();all()});
 $('addAp').onclick=()=>{S.aps.push({n:'Νέο'});S.fills.forEach(fl=>fl.r.push(''));save();all()};
 $('billAmt').addEventListener('input',e=>{const R=calc();if(R.L<1)return;S.fills[R.L].a=e.target.value;save();renderBill();
   const a=$('a'+R.L);if(a)a.value=e.target.value});
