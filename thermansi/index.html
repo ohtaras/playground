@@ -88,6 +88,11 @@ label{font-size:14px;font-weight:600;color:var(--mut);display:block;margin-botto
 .chk{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut);white-space:nowrap}
 .chk input{width:22px;height:22px;min-height:0;accent-color:var(--fl)}
 .note{font-size:13px;color:var(--mut)}
+.tb{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+.tb th{text-align:left;color:var(--mut);font-weight:600;border-bottom:1.5px solid var(--line);padding:4px 0}
+.tb td{padding:4px 0;border-bottom:1px solid var(--line)}
+.tb th+th,.tb td+td{text-align:right}
+.tb tfoot td{font-weight:800;border-bottom:0}
 details{border-top:1px solid var(--line);margin-top:24px;padding-top:12px}
 summary{cursor:pointer;font-weight:800;font-size:18px;min-height:36px}
 </style>
@@ -97,6 +102,7 @@ summary{cursor:pointer;font-weight:800;font-size:18px;min-height:36px}
 <details id="fBox" style="margin-top:14px">
   <summary id="fSum">Καταχωρημένα γεμίσματα</summary>
   <div id="fList" class="note" style="margin:6px 0 12px"></div>
+  <div id="agg"></div>
   <div id="fills"></div>
 </details>
 
@@ -144,8 +150,25 @@ function calc(){
   rows.forEach(r=>{r.share=U?r.u/U:0;r.eur=(r.x?0:T*fx/n)+(U?T*(1-fx)*r.share:0)});
   return{T,U,fx,rows,rate:U?T*(1-fx)/U:0,L,cnt:Math.max(L,0)};
 }
+function split(i){
+  const fl=S.fills[i],p=S.fills[i-1];if(!p||!full(fl)||!full(p))return null;
+  const T=num(fl.a),fx=Math.min(Math.max(num(S.fixed),0),100)/100;
+  const rows=S.aps.map((a,j)=>({n:a.n,x:!!a.x,u:a.x?0:Math.max(num(fl.r[j])-num(p.r[j]),0)}));
+  const U=rows.reduce((s,r)=>s+r.u,0),n=rows.filter(r=>!r.x).length||1;
+  rows.forEach(r=>{r.eur=(r.x?0:T*fx/n)+(U?T*(1-fx)*r.u/U:0)});return{T,U,rows};
+}
+const tbl=(rows,uT,eT,head)=>`<table class="tb"><thead><tr><th>${head}</th><th>${esc(S.unit)}</th><th>€</th></tr></thead><tbody>${
+  rows.map(r=>`<tr><td>${esc(r.n)}</td><td class="num">${r.x?'—':f(r.u,1)}</td><td class="num">${r.x?'—':f(r.eur)}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><td>Σύνολο</td><td class="num">${f(uT,1)}</td><td class="num">${f(eT)}</td></tr></tfoot></table>`;
+function renderSplits(){
+  const agg=S.aps.map(a=>({n:a.n,x:!!a.x,u:0,eur:0}));let aU=0,aT=0,cnt=0;
+  S.fills.forEach((fl,i)=>{const el=$('t'+i);const s=i>0?split(i):null;
+    if(el)el.innerHTML=s?tbl(s.rows,s.U,s.T,'Πληρωμή γεμίσματος'):'';
+    if(s){cnt++;aU+=s.U;aT+=s.T;s.rows.forEach((r,j)=>{agg[j].u+=r.u;agg[j].eur+=r.eur})}});
+  $('agg').innerHTML=cnt?`<div style="font-weight:800;margin-bottom:2px">Σύνολα όλων των γεμισμάτων (${cnt})</div>`+tbl(agg,aU,aT,'Οικογένεια'):'';
+}
 function renderBill(){
-  renderList();
+  renderList();renderSplits();
   const R=calc(),u=esc(S.unit),mx=Math.max(...R.rows.map(r=>r.eur),0.0001);
   const l=S.fills[R.L],ba=$('billAmt');
   $('period').textContent=R.L>0?`Πληρωμή · Γέμισμα ${R.L+1}${l.d?' · '+dd(l.d):''}`:'Πρόσθεσε ένα γέμισμα με ενδείξεις';
@@ -174,7 +197,7 @@ function renderFills(){
    <div class="two"><div><label for="d${i}">Ημερομηνία</label><input type="date" id="d${i}" data-f="${i}" data-k="d" value="${esc(fl.d)}"></div>
    <div><label for="a${i}">Ποσό γεμίσματος (€)</label><input id="a${i}" inputmode="decimal" data-f="${i}" data-k="a" value="${esc(fl.a)}"></div></div>
    <div class="rd">${S.aps.map((a,j)=>`<div><label for="r${i}_${j}">${esc(a.n)}</label><input id="r${i}_${j}" inputmode="decimal" data-f="${i}" data-j="${j}" value="${esc(fl.r[j])}" placeholder="${esc(i>0?S.fills[i-1].r[j]:'')}"></div>`).join('')}</div>
-   <div class="used num" id="u${i}"></div></div>`).join('');
+   <div class="used num" id="u${i}"></div><div id="t${i}"></div></div>`).join('');
 }
 function renderAps(){
   $('aps').innerHTML=S.aps.map((a,i)=>`<div class="ap"><input aria-label="Όνομα" data-ap="${i}" value="${esc(a.n)}">
