@@ -66,6 +66,7 @@ h1{font-size:clamp(30px,5vw,46px);font-weight:800}
   <div class="rate num" id="rate"></div>
   <div id="rows"></div>
   <div class="tot"><span>Σύνολο</span><span class="num" id="sumLine"></span></div>
+  <div id="sofar" style="margin-top:22px"></div>
   <div style="margin-top:18px"><button id="copy">Αντιγραφή για Viber/WhatsApp</button></div>
   <div id="copied" class="sub" style="font-size:14px;margin:8px 0 0"></div>
 </section>
@@ -181,6 +182,15 @@ function renderBill(){
    <div class="meta"><span class="num">${r.x?'χωρίς χρέωση':f(r.u,1)+' '+u}</span><span class="num">${f(r.share*100,1)}%</span></div>
    ${r.bad?'<div class="warn">Η ένδειξη είναι μικρότερη από την αρχική</div>':''}</div>`).join('');
   $('sumLine').textContent=f(R.rows.reduce((a,r)=>a+r.eur,0))+' €';
+  const prev=S.aps.map(()=>0);let pc=0;
+  for(let i=1;i<R.L;i++){const s=split(i);if(s){pc++;s.rows.forEach((r,j)=>prev[j]+=r.eur)}}
+  if(pc){const sum=a=>a.reduce((x,y)=>x+y,0),now=R.rows.map(r=>r.eur);
+    $('sofar').innerHTML=`<div style="font-weight:800">Πληρωμές μέχρι τώρα</div>
+    <div class="note">Μέχρι πριν το τελευταίο γέμισμα (${pc} ${pc===1?'γέμισμα':'γεμίσματα'}), μαζί με το σημερινό</div>
+    <table class="tb"><thead><tr><th>Οικογένεια</th><th>Μέχρι τώρα</th><th>Σήμερα</th><th>Σύνολο</th></tr></thead><tbody>${
+     R.rows.map((r,j)=>`<tr><td>${esc(r.n)}</td><td class="num">${r.x?'—':f(prev[j])}</td><td class="num">${r.x?'—':f(now[j])}</td><td class="num">${r.x?'—':f(prev[j]+now[j])}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Σύνολο</td><td class="num">${f(sum(prev))}</td><td class="num">${f(sum(now))}</td><td class="num">${f(sum(prev)+sum(now))}</td></tr></tfoot></table>`;
+  }else $('sofar').innerHTML='';
   S.fills.forEach((fl,i)=>{const el=$('u'+i);if(!el)return;
     if(i===0){el.textContent='Βάση: από εδώ μετράει η κατανάλωση';return}
     const p=S.fills[i-1];const k=S.aps.reduce((s,a,j)=>s+(a.x||!has(fl.r[j])||!has(p.r[j])?0:num(fl.r[j])-num(p.r[j])),0);
