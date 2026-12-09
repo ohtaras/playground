@@ -168,6 +168,7 @@ function fillTable(i){
    <div class="note">Άφησε το «Έδωσε» κενό αν έδωσε ακριβώς όσο του αναλογεί.</div>`;
 }
 function renderSplits(){
+  const b0=$('b0');if(b0){const n=S.aps.filter(a=>!a.x).length||1;b0.innerHTML=`Πληρώθηκε <b>ισόποσα</b> από ${n} οικογένειες: <b class="num">${f(num(S.fills[0].a)/n)} €</b> ο καθένας. Μετράει σαν προκαταβολή για το πετρέλαιο που είναι πάντα στο βυτίο, γι' αυτό δεν μπαίνει στα υπόλοιπα.`}
   const agg=S.aps.map(a=>({n:a.n,x:!!a.x,u:0,e:0,p:0}));let cnt=0;
   S.fills.forEach((fl,i)=>{if(i<1||!$('k'+i+'_0'))return;const s=split(i);let pT=0;
     S.aps.forEach((a,j)=>{const r=s&&s.rows[j];const o=r?r.eur:0,pd=r?paid(i,j,o):0;pT+=pd;
@@ -225,7 +226,7 @@ function renderFills(){
    <div class="two"><div><label for="d${i}">Ημερομηνία</label><input type="date" id="d${i}" data-f="${i}" data-k="d" value="${esc(fl.d)}"></div>
    <div><label for="a${i}">Ποσό γεμίσματος (€)</label><input id="a${i}" inputmode="decimal" data-f="${i}" data-k="a" value="${esc(fl.a)}"></div></div>
    <div class="rd">${S.aps.map((a,j)=>`<div><label for="r${i}_${j}">${esc(a.n)}</label><input id="r${i}_${j}" inputmode="decimal" data-f="${i}" data-j="${j}" value="${esc(fl.r[j])}" placeholder="${esc(i>0?S.fills[i-1].r[j]:'')}"></div>`).join('')}</div>
-   <div class="used num" id="u${i}"></div>${i>0?fillTable(i):''}</div>`).join('');
+   <div class="used num" id="u${i}"></div>${i>0?fillTable(i):'<div class="note" id="b0" style="margin-top:8px"></div>'}</div>`).join('');
 }
 function renderAps(){
   $('aps').innerHTML=S.aps.map((a,i)=>`<div class="ap"><input aria-label="Όνομα" data-ap="${i}" value="${esc(a.n)}">
